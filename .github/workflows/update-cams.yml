@@ -1,0 +1,30 @@
+name: Actualizar datos Vigía
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install cdsapi xarray netcdf4
+      - name: Guardar acceso Copernicus
+        env:
+          CAMS_ADS_KEY: ${{ secrets.CAMS_ADS_KEY }}
+        run: |
+          printf 'url: https://ads.atmosphere.copernicus.eu/api\nkey: %s\n' "$CAMS_ADS_KEY" > ~/.cdsapirc
+      - run: python fetch_cams_spain.py
+      - run: python fetch_lluvia_spain.py
+      - name: Publicar JSON
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add cams_spain.json lluvia_acumulada.json lluvia_hist_30d.json
+          git diff --cached --quiet || git commit -m "Actualizar datos Vigía"
+          git push
